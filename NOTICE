@@ -1,0 +1,22 @@
+riko — AI キャラの登録・チャット・TRPG
+Copyright (C) 2026 Nihon-Gorilla
+
+このプログラムはフリーソフトウェアです。GNU Affero General Public License v3.0（またはそれ以降の版）
+の条件で、再配布・改変できます。全文は LICENSE を見てください。
+
+同梱のキャラ（riko/characters/ のリコ・ミナ・ジン）は、このプロジェクトのオリジナルです。
+
+使っているライブラリ（FastAPI・uvicorn・httpx）は、それぞれのライセンスに従います。
+
+GM 役の「はね」（riko/web/static/gm/ の SVG と rig.json）は、Kobo Loop のマスコットです。
+Copyright (C) 2026 Nihon-Gorilla. All rights reserved.
+はねの素材は AGPL-3.0 の対象外です。このプロジェクトとそのフォークで GM 役として表示するのは自由です。
+素材を取り出してほかの製品・作品に組み込むことと、素材そのものの改変は禁止です。
+条件の全文は riko/web/static/gm/LICENSE.txt にあります。
+
+3D 表示:
+- three.js（MIT）と @pixiv/three-vrm・@pixiv/three-vrm-animation（MIT）を、ブラウザが CDN（jsDelivr）から読み込みます。
+- 同梱のモーション（riko/web/static/motions/*.vrma）は tk256ailab/vrm-viewer（MIT, Copyright (c) 2025 TK256）のものです。
+  ライセンスの全文は riko/web/static/motions/LICENSE.txt にあります。
+- リコ・ミナ・ジンの 3D モデルは、VRoid Project のサンプルモデル（AvatarSample_B・A・C）です。
+  モデルに付いている利用条件（VRoid Hub のライセンス: 再配布可・改変可・商用可）に従って使っています。

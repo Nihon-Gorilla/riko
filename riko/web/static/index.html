@@ -1,0 +1,580 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>リコ</title>
+<style>
+:root {
+  --bg: #f7f5f1; --panel: #ffffff; --ink: #24211d; --sub: #6b655c; --line: #e2ddd4;
+  --accent: #c2410c; --accent-ink: #ffffff; --gm: #f1ece3; --me: #fde7d9; --dice: #e8eef7; --err: #b91c1c;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1b1a18; --panel: #24221f; --ink: #ece7df; --sub: #a59d91; --line: #3a3732;
+    --accent: #fb923c; --accent-ink: #1b1a18; --gm: #2d2a26; --me: #3b2a1f; --dice: #222c3a; --err: #f87171;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", "Meiryo", sans-serif; line-height: 1.75; font-size: 15px; }
+header { display: flex; align-items: center; gap: 16px; padding: 12px 20px; border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
+header h1 { font-size: 18px; margin: 0; letter-spacing: .04em; }
+nav { display: flex; gap: 4px; }
+nav button { background: none; border: none; color: var(--sub); padding: 6px 14px; border-radius: 8px; font: inherit; cursor: pointer; }
+nav button.on { background: var(--bg); color: var(--ink); font-weight: 700; }
+#status { font-size: 12px; color: var(--sub); }
+header a.guide { margin-left: auto; }
+#status.bad { color: var(--err); }
+#status { cursor: pointer; }
+a { color: var(--accent); }
+header a.guide { font-size: 13px; color: var(--sub); }
+dialog#setup { border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--ink); width: min(560px, calc(100vw - 32px)); padding: 20px 22px; }
+dialog#setup::backdrop { background: rgba(0, 0, 0, .45); }
+dialog#setup h2 { margin: 0 0 6px; font-size: 18px; }
+dialog#setup .ok { color: #15803d; font-size: 13px; } dialog#setup .ng { color: var(--err); font-size: 13px; }
+@media (prefers-color-scheme: dark) { dialog#setup .ok { color: #4ade80; } }
+input[type=password] { width: 100%; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.wrap { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 20px; max-width: 1240px; margin: 0 auto; padding: 20px 16px 120px; }
+main { min-width: 0; }
+#stage { position: sticky; top: 16px; height: calc(100vh - 150px); min-height: 360px; border-radius: 16px; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 30%, var(--panel), var(--bg) 75%); border: 1px solid var(--line); }
+#stage canvas { width: 100%; height: 100%; display: block; }
+#stage.gm canvas { visibility: hidden; }
+#stageEmpty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center;
+  padding: 24px; color: var(--sub); font-size: 13px; line-height: 1.7; }
+#stageEmpty[hidden], #stage.gm #stageEmpty { display: none; }
+.hane-wrap { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: center; }
+.hane-wrap[hidden] { display: none; }
+.hane { width: 92%; height: 88%; }
+#stage .stage-name { position: absolute; left: 12px; bottom: 10px; font-size: 13px; color: var(--sub); }
+#stage .stage-note { position: absolute; inset: auto 12px 36px 12px; font-size: 12px; color: var(--sub); background: var(--panel); border-radius: 8px; padding: 6px 10px; }
+@media (max-width: 820px) { .wrap { grid-template-columns: 1fr; gap: 12px; } #stage { position: relative; top: 0; height: 260px; min-height: 0; } }
+section { display: none; } section.on { display: block; }
+/* チャットと TRPG: 上の欄は固定し、ログの枠だけをスクロールする */
+#chat.on, #trpg.on { display: flex; flex-direction: column; height: calc(100vh - 150px); min-height: 360px; }
+#chatLog, #trpgLog { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 4px 12px; }
+#trpgSetup { overflow-y: auto; }
+@media (max-width: 820px) { #chat.on, #trpg.on { height: calc(100vh - 430px); min-height: 320px; } }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 12px; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+label { display: block; font-size: 13px; color: var(--sub); margin: 10px 0 4px; }
+input[type=text], textarea, select { width: 100%; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+textarea { min-height: 90px; resize: vertical; }
+button.btn { white-space: nowrap; font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 8px; padding: 7px 16px; cursor: pointer; }
+button.main { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+button:disabled { opacity: .5; cursor: default; }
+.muted { color: var(--sub); font-size: 13px; }
+.badge { font-size: 11px; border: 1px solid var(--line); border-radius: 99px; padding: 0 8px; color: var(--sub); margin-left: 6px; }
+.chars { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.chars .card { margin: 0; }
+.chars h3 { margin: 0; font-size: 16px; }
+.log { display: flex; flex-direction: column; gap: 8px; }
+.msg { padding: 10px 14px; border-radius: 12px; max-width: 92%; white-space: pre-wrap; word-break: break-word; }
+.msg .who { font-size: 12px; color: var(--sub); display: block; }
+.msg.gm { background: var(--gm); align-self: stretch; max-width: none; }
+.msg.user { background: var(--me); align-self: flex-end; }
+.msg.char { background: var(--panel); border: 1px solid var(--line); }
+.msg.dice { background: var(--dice); font-size: 13px; align-self: center; }
+.composer { position: fixed; left: 0; right: 0; bottom: 0; background: var(--panel); border-top: 1px solid var(--line); padding: 10px 16px; }
+.composer .inner { max-width: 1240px; margin: 0 auto; display: flex; gap: 8px; }
+.composer textarea { min-height: 44px; height: 44px; }
+.composer.hide { display: none; }
+.composer textarea[readonly] { opacity: .6; cursor: default; }
+.state { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; font-size: 13px; }
+.state dt { color: var(--sub); } .state dd { margin: 0; }
+.err { color: var(--err); font-size: 13px; }
+@media (max-width: 600px) { header { padding: 10px 16px; } #status { margin-left: 0; width: 100%; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>リコ</h1>
+  <nav>
+    <button data-tab="chat" class="on">チャット</button>
+    <button data-tab="trpg">TRPG</button>
+    <button data-tab="chars">キャラ</button>
+  </nav>
+  <a class="guide" href="/guide" target="_blank" rel="noopener">使い方</a>
+  <div id="status">接続を確認中…</div>
+</header>
+<div class="wrap">
+<aside id="stage"><div id="stageEmpty" hidden></div><span class="stage-name" id="stageName"></span></aside>
+<main>
+  <section id="chat" class="on">
+    <div class="card row">
+      <label for="chatWho" style="margin:0">話す相手</label>
+      <select id="chatWho" style="width:auto"></select>
+      <button class="btn" id="chatReset">会話をリセット</button>
+    </div>
+    <div class="log" id="chatLog"></div>
+  </section>
+
+  <section id="trpg">
+    <div class="card" id="trpgSetup">
+      <label>仲間（2 人まで）</label>
+      <div class="row" id="trpgMembers"></div>
+      <label for="trpgTheme">テーマ（舞台と目的を自由に。空ならおまかせ）</label>
+      <textarea id="trpgTheme" placeholder="例: 嵐の夜、山奥の温泉宿で起きた小さな盗難事件の犯人を探す"></textarea>
+      <div class="row" style="margin-top:6px">
+        <button class="btn" id="presetPudding">例: プリン事件</button>
+        <label for="trpgTurns" style="margin:0 0 0 auto">長さ</label>
+        <select id="trpgTurns" style="width:auto">
+          <option value="10">短め（10 手）</option>
+          <option value="20" selected>ふつう（20 手）</option>
+          <option value="40">長め（40 手）</option>
+        </select>
+        <button class="btn main" id="trpgStart">始める</button>
+      </div>
+      <p class="muted">サイコロ（2d6）と手数はコードが決めます。筋書き（犯人など）は裏で決まり、画面には出ません。</p>
+    </div>
+    <div class="card" id="trpgInfo" hidden>
+      <div class="row"><strong id="trpgTitle"></strong><span class="muted" id="trpgTurn"></span>
+        <button class="btn" id="trpgQuit" style="margin-left:auto">やめる</button></div>
+      <dl class="state" id="trpgState"></dl>
+      <div class="err" id="trpgErr"></div>
+    </div>
+    <div class="log" id="trpgLog"></div>
+  </section>
+
+  <section id="chars">
+    <div class="chars" id="charList"></div>
+    <div class="card" style="margin-top:16px">
+      <strong id="charFormTitle">キャラを登録する</strong>
+      <label for="cId">ID（半角の小文字・数字。ファイル名になる）</label><input type="text" id="cId" placeholder="hana">
+      <label for="cName">名前</label><input type="text" id="cName" placeholder="ハナ">
+      <label for="cTag">一言の紹介</label><input type="text" id="cTag" placeholder="元気な新聞部員">
+      <label for="cSys">人物像（性格・話し方・守ること）</label>
+      <textarea id="cSys" style="min-height:180px" placeholder="あなたは「ハナ」。…"></textarea>
+      <label for="cRpg">TRPG での得意・役割（任意）</label><input type="text" id="cRpg">
+      <div class="row" style="margin-top:12px">
+        <button class="btn main" id="cSave">保存</button><button class="btn" id="cClear">新しく書く</button>
+        <span class="err" id="cErr"></span>
+      </div>
+    </div>
+  </section>
+</main>
+</div>
+<dialog id="setup">
+  <h2>はじめの設定</h2>
+  <p class="muted" style="margin-top:0">リコたちと話すには、LLM（AI）の API キーが要ります。料金は使った分だけ、あなたのアカウントにかかります。</p>
+  <label for="suPreset">接続先</label>
+  <select id="suPreset"></select>
+  <p class="muted" id="suKeyHelp"></p>
+  <div id="suCustom">
+    <label for="suBase">接続先の URL</label><input type="text" id="suBase" placeholder="https://…/v1">
+    <label for="suModel">モデルの名前</label><input type="text" id="suModel">
+  </div>
+  <label for="suKey">API キー</label>
+  <input type="password" id="suKey" autocomplete="off" spellcheck="false" placeholder="ここに貼り付ける">
+  <p class="muted" id="suWhere">キーはこの PC のホームフォルダの <code>.riko/api_key</code> に保存し、画面には出しません（このフォルダの外なので、うっかり公開されません）。
+    くわしい手順と料金の目安は <a href="/guide#key" target="_blank" rel="noopener">使い方</a> へ。</p>
+  <p id="suMsg"></p>
+  <div class="row">
+    <button class="btn main" id="suSave">保存して確かめる</button>
+    <button class="btn" id="suClose">あとで</button>
+    <button class="btn" id="suDelete" style="margin-left:auto">保存したキーを消す</button>
+  </div>
+</dialog>
+<div class="composer" id="composer">
+  <div class="inner">
+    <textarea id="input" placeholder="話しかける（Enter で送る・Shift+Enter で改行）"></textarea>
+    <button class="btn main" id="send">送る</button>
+  </div>
+</div>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.185.1/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.185.1/examples/jsm/",
+  "@pixiv/three-vrm": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.5.5/lib/three-vrm.module.min.js",
+  "@pixiv/three-vrm-animation": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-animation@3.5.5/lib/three-vrm-animation.module.min.js"
+} }
+</script>
+<script type="module">
+import { createStage, splitEmotion } from "/static/avatar.js";
+import { createHane } from "/static/hane.js";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+let chars = {}, tab = "chat", trpgTimer = null, sending = false;
+const noStage = { show: async () => {}, talk() {}, emote() {}, gesture() {} };
+let stage = noStage;
+createStage($("stage")).then((s) => { stage = s; showChar(tab === "trpg" ? trpgFace : $("chatWho").value); })
+  .catch((e) => { console.warn("3D を出せない", e); });
+let shownId = "", talkTimer = 0;
+let gm = null;
+createHane($("stage")).then((x) => { gm = x; }).catch((e) => console.warn("はねを出せない", e));
+function showGM() {                    // GM の語りのあいだは、GM 役のはねを出す
+  if (!gm) return;
+  $("stage").classList.add("gm");
+  $("stageName").textContent = "GM（はねでび）";
+  gm.show();
+}
+function showChar(id) {
+  if (!id || !chars[id]) return;
+  gm?.hide(); $("stage").classList.remove("gm");
+  shownId = id;
+  $("stageName").textContent = chars[id].name;
+  stage.show(id, chars[id].has_vrm ? `/api/vrm/${encodeURIComponent(id)}` : null);
+  stageEmpty(chars[id]);
+}
+let lastModels = null;
+function stageEmpty(c) {               // 3D モデルが無いとき、黙って空にせず、理由と次にすることを出す
+  const el = $("stageEmpty");
+  if (!c || c.has_vrm) { el.hidden = true; return; }
+  const m = lastModels || {};
+  el.textContent = c.builtin && m.state === "downloading" ? "3D モデルを準備中…（初回だけ。約 75 MB）"
+    : c.builtin && m.state === "error" ? "3D モデルを取ってこられなかった。ネットワークを確かめて、riko を起動し直すと取り直します。"
+    : `${c.name}の 3D モデルはまだありません。キャラのタブの「VRM を登録」で付けられます。`;
+  el.hidden = false;
+}
+function speakFor(ms) {               // 声が無いので、文字の長さぶん口を動かす
+  stage.talk(true); clearTimeout(talkTimer);
+  talkTimer = setTimeout(() => stage.talk(false), Math.min(6000, Math.max(800, ms)));
+}
+
+async function api(path, opt = {}) {
+  const r = await fetch(path, {headers: {"Content-Type": "application/json"}, ...opt});
+  if (!r.ok) { let m = r.statusText; try { m = (await r.json()).detail || m; } catch (e) {} throw new Error(m); }
+  return r.json();
+}
+
+function setTab(t) {
+  tab = t;
+  document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
+  document.querySelectorAll("main section").forEach((s) => s.classList.toggle("on", s.id === t));
+  updateComposer();
+  if (t === "trpg") { pollTrpg(); showChar(trpgFace); }
+  if (t === "chat") showChar($("chatWho").value);
+}
+document.querySelectorAll("nav button").forEach((b) => b.onclick = () => setTab(b.dataset.tab));
+
+async function loadStatus() {
+  try {
+    const s = await api("/api/status");
+    $("status").textContent = s.key_set ? `${s.model}` : "API キーが未設定（押して設定）";
+    $("status").classList.toggle("bad", !s.key_set);
+    watchModels(s.models);
+    if (!s.key_set && !setupShown) openSetup();   // 初めて開いたとき、キーが無ければ設定を出す
+  } catch (e) { $("status").textContent = "サーバーにつながらない"; $("status").classList.add("bad"); }
+}
+// ---------- はじめの設定（API キー） ----------
+let setupShown = false, setupInfo = null;
+async function openSetup() {
+  setupShown = true;
+  setupInfo = await api("/api/setup");
+  const sel = $("suPreset");
+  sel.innerHTML = Object.entries(setupInfo.presets).map(([k, v]) => `<option value="${esc(k)}">${esc(v.label)}</option>`).join("");
+  const cur = Object.entries(setupInfo.presets).find(([k, v]) => v.base_url && v.base_url === setupInfo.base_url)?.[0] || (setupInfo.key_set ? "custom" : "openrouter");
+  sel.value = cur;
+  $("suBase").value = setupInfo.base_url || ""; $("suModel").value = setupInfo.model || "";
+  onPreset(false);
+  $("suKey").value = "";
+  $("suMsg").className = ""; $("suMsg").textContent = setupInfo.key_set
+    ? (setupInfo.source === "env" ? `いまは環境変数 ${setupInfo.key_env} のキー（${setupInfo.masked}）を使っています。ここで保存しても、環境変数があるあいだは環境変数が優先です。`
+      : `キーは登録済みです（${setupInfo.masked}）。替えるときだけ、新しいキーを入れてください。`) : "";
+  $("suDelete").hidden = setupInfo.source !== "saved";
+  $("suClose").textContent = setupInfo.key_set ? "閉じる" : "あとで";
+  $("setup").showModal();
+  $("suKey").focus();
+}
+function onPreset(reset = true) {
+  const p = setupInfo.presets[$("suPreset").value];
+  $("suCustom").hidden = $("suPreset").value !== "custom";
+  if (reset && $("suPreset").value !== "custom") { $("suBase").value = p.base_url; $("suModel").value = p.model; }
+  $("suKeyHelp").innerHTML = p.key_url
+    ? `キーは <a href="${esc(p.key_url)}" target="_blank" rel="noopener">${esc(new URL(p.key_url).host)} のキーのページ</a> で作れます（アカウントを作り、少額をチャージしてから）。`
+    : "接続先の URL・モデルの名前・キーを、使うサービスの説明どおりに入れてください（OpenAI 互換の API）。";
+}
+$("suPreset").onchange = () => onPreset(true);
+$("suClose").onclick = () => $("setup").close();
+$("status").onclick = () => openSetup();
+$("suSave").onclick = async () => {
+  $("suSave").disabled = true; $("suMsg").className = ""; $("suMsg").textContent = "確かめています…";
+  try {
+    const preset = $("suPreset").value;
+    const r = await api("/api/setup", {method: "POST", body: JSON.stringify({preset, key: $("suKey").value,
+      base_url: preset === "custom" ? $("suBase").value : "", model: preset === "custom" ? $("suModel").value : ""})});
+    $("suKey").value = "";
+    $("suMsg").className = "ok"; $("suMsg").textContent = `${r.message}。保存しました（${r.masked}）。`;
+    await loadStatus();
+    setTimeout(() => $("setup").close(), 900);
+  } catch (e) { $("suMsg").className = "ng"; $("suMsg").textContent = e.message; }
+  $("suSave").disabled = false;
+};
+$("suDelete").onclick = async () => {
+  if (!confirm("保存したキーを消す？（このあと話すには、もう一度登録が要ります）")) return;
+  await api("/api/setup/key", {method: "DELETE"}); await loadStatus(); openSetup();
+};
+$("suKey").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); $("suSave").click(); } });
+
+// 同梱キャラの 3D モデルを初回に取ってきている間は、進み具合を出し、そろったら表示し直す
+let modelsWasDownloading = false;
+function watchModels(m) {
+  lastModels = m;
+  if (shownId && chars[shownId]) stageEmpty(chars[shownId]);
+  const box = $("stageName");
+  if (m && m.state === "downloading") {
+    modelsWasDownloading = true;
+    const pct = m.total ? Math.round(m.done / m.total * 100) : 0;
+    box.textContent = `3D モデルを準備中… ${pct}%（初回だけ。約 75 MB）`;
+    setTimeout(async () => watchModels((await api("/api/status")).models), 1500);
+  } else if (m && m.state === "error") {
+    box.textContent = "3D モデルを取ってこられなかった（チャットと TRPG はそのまま使える）";
+  } else if (modelsWasDownloading) {
+    modelsWasDownloading = false;
+    loadChars().then(() => { shownId = ""; showChar(tab === "trpg" ? trpgFace : $("chatWho").value); });
+  }
+}
+
+// ---------- キャラ ----------
+async function loadChars() {
+  const d = await api("/api/characters");
+  chars = Object.fromEntries(d.characters.map((c) => [c.id, c]));
+  $("charList").innerHTML = d.characters.map((c) => `
+    <div class="card"><h3>${esc(c.name)}<span class="badge">${c.builtin ? "同梱" : "自分"}</span></h3>
+      <div class="muted">${esc(c.tagline)}</div>
+      <div class="muted">${c.has_vrm ? "VRM あり" : "VRM なし"}</div>
+      <div class="row" style="margin-top:8px"><button class="btn" data-edit="${esc(c.id)}">直す</button>
+      <label class="btn" style="margin:0;color:var(--ink)">VRM を登録<input type="file" accept=".vrm" data-vrm="${esc(c.id)}" hidden></label>
+      ${c.builtin ? "" : `<button class="btn" data-del="${esc(c.id)}">消す</button>`}</div></div>`).join("");
+  $("charList").querySelectorAll("[data-edit]").forEach((b) => b.onclick = () => editChar(b.dataset.edit));
+  $("charList").querySelectorAll("[data-del]").forEach((b) => b.onclick = () => delChar(b.dataset.del));
+  $("charList").querySelectorAll("[data-vrm]").forEach((x) => x.onchange = () => uploadVrm(x.dataset.vrm, x.files[0]));
+  const cur = $("chatWho").value;
+  $("chatWho").innerHTML = d.characters.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("");
+  $("chatWho").value = cur && chars[cur] ? cur : (chars.riko ? "riko" : d.characters[0]?.id || "");
+  $("trpgMembers").innerHTML = d.characters.map((c, i) => `
+    <label style="margin:0;color:var(--ink)"><input type="checkbox" value="${esc(c.id)}" ${["riko", "jin"].includes(c.id) ? "checked" : ""}> ${esc(c.name)}</label>`).join("");
+}
+function editChar(id) {
+  const c = chars[id]; if (!c) return;
+  $("charFormTitle").textContent = `${c.name} を直す` + (c.builtin ? "（自分の側に写しを作る）" : "");
+  $("cId").value = c.id; $("cName").value = c.name; $("cTag").value = c.tagline || "";
+  $("cSys").value = c.system_prompt || ""; $("cRpg").value = c.rpg || ""; $("cErr").textContent = "";
+  $("cId").scrollIntoView({behavior: "smooth", block: "center"});
+}
+$("cClear").onclick = () => { ["cId", "cName", "cTag", "cSys", "cRpg"].forEach((k) => $(k).value = ""); $("charFormTitle").textContent = "キャラを登録する"; };
+$("cSave").onclick = async () => {
+  try {
+    await api("/api/characters", {method: "POST", body: JSON.stringify({id: $("cId").value.trim(), name: $("cName").value.trim(),
+      tagline: $("cTag").value, system_prompt: $("cSys").value, rpg: $("cRpg").value})});
+    $("cErr").textContent = "保存した"; await loadChars();
+  } catch (e) { $("cErr").textContent = e.message; }
+};
+async function uploadVrm(id, f) {
+  if (!f) return;
+  try {
+    const r = await fetch(`/api/vrm/${encodeURIComponent(id)}`, {method: "POST", body: f});
+    if (!r.ok) throw new Error((await r.json()).detail || r.statusText);
+    await loadChars();
+    if (shownId === id) { shownId = ""; location.reload(); }
+  } catch (e) { alert(`VRM を登録できない: ${e.message}`); }
+}
+async function delChar(id) {
+  if (!confirm(`${chars[id]?.name || id} を消す？`)) return;
+  try { await api(`/api/characters/${encodeURIComponent(id)}`, {method: "DELETE"}); await loadChars(); } catch (e) { alert(e.message); }
+}
+
+// ---------- チャット ----------
+function addMsg(box, cls, who, text) {
+  const d = document.createElement("div");
+  d.className = `msg ${cls}`;
+  d.innerHTML = (who ? `<span class="who">${esc(who)}</span>` : "") + `<span class="t">${esc(text)}</span>`;
+  $(box).appendChild(d); $(box).scrollTop = $(box).scrollHeight;
+  return d.querySelector(".t");
+}
+async function loadChat() {
+  const id = $("chatWho").value; if (!id) return;
+  const d = await api(`/api/chat/${encodeURIComponent(id)}`);
+  $("chatLog").innerHTML = "";
+  d.history.forEach((m) => addMsg("chatLog", m.role === "user" ? "user" : "char", m.role === "user" ? "" : d.name,
+    m.role === "user" ? m.content : splitEmotion(m.content)[1]));
+  if (tab === "chat") showChar(id);
+}
+$("chatWho").onchange = () => { if (!sending) loadChat(); };
+$("chatReset").onclick = async () => { await api(`/api/chat/${encodeURIComponent($("chatWho").value)}/reset`, {method: "POST"}); loadChat(); };
+async function sendChat(text) {
+  const id = $("chatWho").value;
+  $("chatWho").disabled = true;
+  addMsg("chatLog", "user", "", text);
+  const t = addMsg("chatLog", "char", chars[id]?.name || id, "…");
+  const r = await fetch(`/api/chat/${encodeURIComponent(id)}`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({text})});
+  const rd = r.body.getReader(), dec = new TextDecoder(); let out = "";
+  let emoted = false, shown = 0, done = false;
+  stage.talk(true);
+  // 返事は届くそばから、読み上げる速さ（CPS）で流す。クリックで最後まで出す
+  skipLine = false;
+  const flow = new Promise((resolve) => {
+    const step = () => {
+      const body = splitEmotion(out)[1];
+      shown = skipLine ? body.length : Math.min(body.length, shown + 1);
+      if (shown) t.textContent = body.slice(0, shown);
+      keepBottom();
+      if (done && shown >= body.length) { resolve(); return; }
+      setTimeout(step, 1000 / CPS);
+    };
+    step();
+  });
+  for (;;) {
+    const {done: end, value} = await rd.read(); if (end) break;
+    out += dec.decode(value, {stream: true});
+    const emo = splitEmotion(out)[0];
+    if (emo && !emoted) { stage.emote(emo); emoted = true; }
+  }
+  done = true;
+  await flow;
+  stage.talk(false);
+  if (!out) t.textContent = "（返事が空だった）";
+  $("chatWho").disabled = false;
+}
+
+// ---------- TRPG ----------
+$("presetPudding").onclick = () => {
+  $("trpgTheme").value = "舞台は夜の台所。冷蔵庫に1つだけ残っていたプリンが消えた。夕飯までに、食べた犯人を特定するのが目的。主人公が現場検証と聞き込みを主導し、ジンは手がかりを理屈で整理して推理を支える。リコは2人のボケと暴走にツッコミを入れる。手がかりは冷蔵庫まわりと、最後に台所へ入った者の行動だけ。容疑者は最初に提示した人物だけ。途中で新しい人物・新しい容疑者を追加しない。";
+  $("trpgTurns").value = "10";
+  document.querySelectorAll("#trpgMembers input").forEach((x) => x.checked = ["riko", "jin"].includes(x.value));
+};
+$("trpgStart").onclick = async () => {
+  const members = [...document.querySelectorAll("#trpgMembers input:checked")].map((x) => x.value);
+  if (!members.length || members.length > 2) { alert("仲間は 1〜2 人選んで"); return; }
+  try {
+    await api("/api/trpg", {method: "POST", body: JSON.stringify({op: "new", members, theme: $("trpgTheme").value, turns: +$("trpgTurns").value})});
+    pollTrpg();
+  } catch (e) { alert(e.message); }
+};
+$("trpgQuit").onclick = async () => { if (confirm("冒険をやめる？")) { await api("/api/trpg", {method: "POST", body: JSON.stringify({op: "quit"})}); pollTrpg(); } };
+let trpgWaiting = false, seenLog = "", trpgFace = "";
+// ---------- 読み上げるように流す ----------
+// 届いた行は順番に、1 秒に CPS 文字ずつ出す。流している行をクリックすると、その行は最後まで出す
+const CPS = 14;
+const lineQueue = [];
+let flowing = false, skipLine = false;
+function flowAll() {                   // 行の待ち行列を、1 行ずつ流す
+  if (flowing) return;
+  flowing = true; updateComposer();
+  (async () => {
+    while (lineQueue.length) {
+      const job = lineQueue.shift();
+      await job();
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    flowing = false; updateComposer();
+  })();
+}
+function typeInto(el, text, onTick) {  // el に text を少しずつ書く（終わったら resolve）
+  return new Promise((resolve) => {
+    let i = 0; skipLine = false;
+    const step = () => {
+      i = skipLine ? text.length : Math.min(text.length, i + 1);
+      el.textContent = text.slice(0, i);
+      onTick?.(i);
+      keepBottom();
+      if (i >= text.length) { resolve(); return; }
+      setTimeout(step, 1000 / CPS);
+    };
+    step();
+  });
+}
+function keepBottom() { const b = $(tab === "trpg" ? "trpgLog" : "chatLog"); if (b) b.scrollTop = b.scrollHeight; }
+document.addEventListener("click", (e) => { if (e.target.closest(".log")) skipLine = true; });
+function lineClass(x) { return x.who === "gm" ? "gm" : x.who === "user" ? "user" : x.who === "dice" ? "dice" : "char"; }
+function lineWho(x) { return x.who === "user" ? "" : x.who === "dice" ? "🎲" : x.name; }
+
+function renderTrpg(s) {
+  const active = s.phase === "setup" || s.phase === "play" || (s.phase === "over" && s.log.length);
+  $("trpgSetup").hidden = s.phase === "setup" || s.phase === "play";
+  $("trpgInfo").hidden = !active;
+  $("trpgTitle").textContent = s.title || (s.phase === "setup" ? "準備中…" : "");
+  $("trpgTurn").textContent = s.phase === "over" ? "おしまい" : s.phase === "play" ? `${s.turn} 手目（目安 ${s.max_turns} 手）${s.act ? "・" + s.act : ""}` : (s.note || "");
+  $("trpgQuit").hidden = s.phase === "over";
+  const st = Object.entries(s.state || {}).filter(([k, v]) => v);
+  if ((s.clues || []).length) st.push(["見つけた跡", s.clues.join(" ／ ")]);
+  if ((s.heard || []).length) st.push(["聞いた証言", s.heard.join(" ／ ")]);
+  if (Object.keys(s.items || {}).length) st.push(["持ち物", Object.entries(s.items).map(([k, v]) => `${k}（${v}）`).join("、")]);
+  $("trpgState").innerHTML = st.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("");
+  $("trpgErr").textContent = s.error || "";
+  // 仲間が話したら、その子を表示して表情を付ける（新しく来た行だけ）
+  const party = (s.party || []).filter((p) => p.id !== "user").map((p) => p.id);
+  if (s.phase === "setup" && tab === "trpg") showGM();   // 準備中は GM 役のはね
+  else if (!trpgFace && party.length) { trpgFace = party[0]; if (tab === "trpg") showChar(trpgFace); }
+  // 新しく来た行だけを流す（ログは直近 30 行だけ届くので、前に見た最後の行を目印にする）
+  const sig = (x) => x ? `${x.who}|${x.text}` : "";
+  if (s.phase === "setup" && !s.log.length) {            // 新しい冒険 → ログを空にして最初から流す
+    if (seenLog !== "start") { $("trpgLog").innerHTML = ""; lineQueue.length = 0; trpgFace = ""; }
+    seenLog = "start";
+  }
+  let fresh;
+  if (!seenLog) {                       // 画面を開いた直後: もう出ている行は、流さずに一気に並べる
+    $("trpgLog").innerHTML = "";
+    s.log.forEach((x) => addMsg("trpgLog", lineClass(x), lineWho(x), x.text));
+    fresh = [];
+  } else {
+    const i = seenLog === "start" ? -1 : s.log.map(sig).lastIndexOf(seenLog);
+    fresh = s.log.slice(i >= 0 ? i + 1 : (seenLog === "start" ? 0 : s.log.length));
+  }
+  seenLog = sig(s.log[s.log.length - 1]) || seenLog;
+  for (const x of fresh) {
+    if (x.who === "user") continue;     // 自分の発言は送ったときにもう出している
+    lineQueue.push(async () => {
+      removeBusy();
+      const t = addMsg("trpgLog", lineClass(x), lineWho(x), "");
+      const isChar = party.includes(x.who), isGM = x.who === "gm";
+      if (isChar && tab === "trpg") { trpgFace = x.who; showChar(x.who); if (x.emo) stage.emote(x.emo); }
+      if (isGM && tab === "trpg") showGM();
+      if (isChar) stage.talk(true);
+      if (isGM) gm?.talk(true);
+      await typeInto(t, x.text);
+      if (isChar) stage.talk(false);
+      if (isGM) gm?.talk(false);
+      if (busyNow) addBusy();
+    });
+  }
+  if (fresh.length) flowAll();
+  busyNow = s.busy && s.phase !== "over";
+  if (busyNow && !flowing) addBusy(); else if (!busyNow) removeBusy();
+  trpgWaiting = !!s.waiting;
+  updateComposer();
+}
+let busyNow = false;
+function addBusy() { if (!$("busy")) { const d = document.createElement("div"); d.id = "busy"; d.className = "muted"; d.textContent = "考えている…"; $("trpgLog").appendChild(d); } }
+function removeBusy() { $("busy")?.remove(); }
+async function pollTrpg() {
+  clearTimeout(trpgTimer);
+  try {
+    const s = await api("/api/trpg"); renderTrpg(s);
+    if (tab === "trpg" && (s.phase === "setup" || s.phase === "play")) trpgTimer = setTimeout(pollTrpg, 1000);
+  } catch (e) { $("trpgErr").textContent = e.message; }
+}
+
+// ---------- 入力欄 ----------
+// 入力欄は消さない（消すとカーソルが外れて、毎回クリックし直しになる）。打てないあいだは読み取り専用にして、
+// カーソルはそのまま残す。打てるようになったら、入力欄にカーソルを戻す
+function updateComposer() {
+  const inPlay = tab === "trpg" && $("trpgSetup").hidden;
+  const show = tab === "chat" || inPlay || (tab === "trpg" && trpgWaiting);
+  const ready = tab === "chat" ? !sending : (trpgWaiting && !flowing && !sending);
+  const inp = $("input");
+  $("composer").classList.toggle("hide", !show);
+  const was = inp.readOnly;
+  inp.readOnly = !ready;
+  $("send").disabled = !ready;
+  inp.placeholder = !ready ? (tab === "trpg" ? "語りを聞いているところ…" : "返事を待っているところ…")
+    : tab === "trpg" ? "あなたはどうする？（行動・セリフ・仲間への頼みごと）" : "話しかける（Enter で送る・Shift+Enter で改行）";
+  if (was && ready && show && document.activeElement !== inp) inp.focus();
+}
+async function send() {
+  const text = $("input").value.trim(); if (!text || sending || $("input").readOnly) return;
+  sending = true; $("input").value = ""; updateComposer();
+  try {
+    if (tab === "chat") await sendChat(text);
+    else if (tab === "trpg") { trpgWaiting = false; addMsg("trpgLog", "user", "", text); await api("/api/trpg", {method: "POST", body: JSON.stringify({op: "say", text})}); pollTrpg(); }
+  } catch (e) { alert(e.message); }
+  sending = false; updateComposer();
+}
+$("send").onclick = send;
+$("input").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
+
+(async () => { await loadStatus(); await loadChars(); await loadChat(); updateComposer(); })();
+</script>
+</body>
+</html>

@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>riko の使い方</title>
+<style>
+:root {
+  --bg: #f7f5f1; --panel: #ffffff; --ink: #24211d; --sub: #6b655c; --line: #e2ddd4;
+  --accent: #c2410c; --accent-soft: #fde7d9; --link: #b4410f; --code: #f1ece3;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1b1a18; --panel: #24221f; --ink: #ece7df; --sub: #a59d91; --line: #3a3732;
+    --accent: #fb923c; --accent-soft: #3b2a1f; --link: #fdba74; --code: #2d2a26;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); line-height: 1.85; font-size: 15.5px;
+  font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", "Meiryo", sans-serif; }
+a { color: var(--link); }
+header { background: var(--panel); border-bottom: 1px solid var(--line); padding: 12px 20px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+header h1 { font-size: 18px; margin: 0; }
+header a.back { margin-left: auto; font-size: 14px; }
+.wrap { max-width: 860px; margin: 0 auto; padding: 24px 16px 80px; }
+nav.toc { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 18px; margin-bottom: 28px; }
+nav.toc ol { margin: 0; padding-left: 1.4em; }
+section { margin: 0 0 40px; }
+h2 { font-size: 20px; border-left: 4px solid var(--accent); padding-left: 10px; margin: 0 0 12px; }
+h3 { font-size: 16px; margin: 22px 0 6px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; margin: 12px 0; }
+.note { background: var(--accent-soft); border-radius: 10px; padding: 10px 14px; margin: 12px 0; }
+code { background: var(--code); border-radius: 4px; padding: 1px 5px; font-size: 14px; }
+pre { background: var(--code); border-radius: 8px; padding: 10px 14px; overflow-x: auto; font-size: 14px; }
+ol.steps > li { margin-bottom: 10px; }
+table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
+th, td { border-bottom: 1px solid var(--line); text-align: left; padding: 6px 8px; vertical-align: top; }
+th { color: var(--sub); font-weight: 600; white-space: nowrap; }
+svg.flow { width: 100%; height: auto; display: block; }
+svg.flow .box { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; }
+svg.flow .hot { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; }
+svg.flow text { fill: var(--ink); font-size: 14px; font-family: inherit; }
+svg.flow text.sub { fill: var(--sub); font-size: 12px; }
+svg.flow .arrow { stroke: var(--sub); stroke-width: 1.5; fill: none; marker-end: url(#ah); }
+svg.flow #ah path { fill: var(--sub); }
+</style>
+</head>
+<body>
+<header>
+  <h1>riko の使い方</h1>
+  <a class="back" href="/">← riko に戻る</a>
+</header>
+<div class="wrap">
+
+<nav class="toc">
+  <ol>
+    <li><a href="#how">riko のしくみ（LLM とのつながり方）</a></li>
+    <li><a href="#openrouter">OpenRouter とは</a></li>
+    <li><a href="#key">API キーの登録</a></li>
+    <li><a href="#cost">料金の目安と、使いすぎを防ぐ方法</a></li>
+    <li><a href="#safety">キーの安全</a></li>
+    <li><a href="#tutorial">チュートリアル</a></li>
+    <li><a href="#trouble">うまくいかないとき</a></li>
+  </ol>
+</nav>
+
+<section id="how">
+  <h2>1. riko のしくみ（LLM とのつながり方）</h2>
+  <p>riko は、あなたの PC の中で動く小さなサーバーです。キャラの返事や TRPG の語りを考えるのは、インターネットの向こうの LLM（AI のモデル）です。riko はその間に立って、キャラの人物像や話の流れをまとめて LLM に渡し、返ってきた文章を画面に出します。</p>
+  <svg class="flow" viewBox="0 0 820 190" role="img" aria-label="ブラウザ、あなたの PC の riko、OpenRouter、モデルのつながり">
+    <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+    <rect class="box" x="10" y="40" width="160" height="90" rx="12"/>
+    <text x="90" y="80" text-anchor="middle">ブラウザ</text>
+    <text class="sub" x="90" y="104" text-anchor="middle">画面・3D の表示</text>
+    <rect class="hot" x="230" y="20" width="200" height="130" rx="12"/>
+    <text x="330" y="54" text-anchor="middle">riko（あなたの PC）</text>
+    <text class="sub" x="330" y="80" text-anchor="middle">キャラの人物像・会話の履歴</text>
+    <text class="sub" x="330" y="100" text-anchor="middle">TRPG のサイコロ・事件の設定</text>
+    <text class="sub" x="330" y="120" text-anchor="middle">API キー（ここにだけ置く）</text>
+    <rect class="box" x="490" y="40" width="150" height="90" rx="12"/>
+    <text x="565" y="80" text-anchor="middle">OpenRouter</text>
+    <text class="sub" x="565" y="104" text-anchor="middle">窓口（取り次ぎ）</text>
+    <rect class="box" x="690" y="40" width="120" height="90" rx="12"/>
+    <text x="750" y="80" text-anchor="middle">モデル</text>
+    <text class="sub" x="750" y="104" text-anchor="middle">DeepSeek など</text>
+    <path class="arrow" d="M172 75 L226 75"/><path class="arrow" d="M226 100 L172 100"/>
+    <path class="arrow" d="M432 75 L486 75"/><path class="arrow" d="M486 100 L432 100"/>
+    <path class="arrow" d="M642 75 L686 75"/><path class="arrow" d="M686 100 L642 100"/>
+    <text class="sub" x="459" y="170" text-anchor="middle">外に出るのは、ここから右（キャラの人物像・会話・語りの文章）</text>
+  </svg>
+  <h3>外に送られるもの・送られないもの</h3>
+  <table>
+    <tr><th>送られる</th><td>キャラの人物像、直近の会話、TRPG の状況と語りの注文（LLM が返事を書くのに使う文章）</td></tr>
+    <tr><th>キー</th><td>API キーは、あなたのアカウントだと示すために、呼び出しのたびに OpenRouter（接続先）へだけ送られます。それ以外の場所には送りません。</td></tr>
+    <tr><th>送られない</th><td>登録したキャラの VRM、遊んだ記録のファイル、そのほかの PC の中の情報</td></tr>
+  </table>
+  <h3>TRPG で、コードが決めることと LLM が決めること</h3>
+  <table>
+    <tr><th>コード（riko）</th><td>サイコロ（2d6）の出目と判定、手数、謎解きの真実・人物の行動・残る跡、名指しの当たり外れ</td></tr>
+    <tr><th>LLM</th><td>情景の語り、人物のセリフ、仲間（リコたち）の返事</td></tr>
+  </table>
+  <p>謎解きでは、真実は始まる前に決まり、GM（LLM）には、あなたが調べた跡と聞いた証言だけが渡されます。GM が後から都合よく犯人を変えることはありません。</p>
+</section>
+
+<section id="openrouter">
+  <h2>2. OpenRouter とは</h2>
+  <p>OpenRouter は、いろいろな会社の LLM を、<strong>ひとつのキー・ひとつの窓口</strong>で使えるようにするサービスです。riko の既定は、OpenRouter 経由で DeepSeek のモデル（安くて速い）を使います。</p>
+  <ul>
+    <li>先払い（クレジットをチャージ）で、使った分だけ減ります。</li>
+    <li>キーごとに、使える金額の上限を決められます（<a href="#cost">4.</a> を参照）。</li>
+    <li>モデルは、あとから設定で替えられます。</li>
+  </ul>
+  <p class="note">OpenRouter を使わず、DeepSeek 公式や、ほかの OpenAI 互換のサービスに直接つなぐこともできます（「はじめの設定」の接続先で選びます）。</p>
+</section>
+
+<section id="key">
+  <h2>3. API キーの登録</h2>
+  <ol class="steps">
+    <li><a href="https://openrouter.ai/" target="_blank" rel="noopener">openrouter.ai</a> でアカウントを作る。</li>
+    <li>Credits のページで、少額をチャージする（試すだけなら少額で十分です）。</li>
+    <li><a href="https://openrouter.ai/keys" target="_blank" rel="noopener">Keys のページ</a> で「Create Key」を押し、キーを作る。名前は何でもよい（例: riko）。<strong>使える金額の上限（Credit limit）を決めておくのがおすすめ</strong>です。</li>
+    <li>表示されたキー（<code>sk-or-</code> で始まる長い文字）をコピーする。キーはこの画面でしか見られないので、すぐ次へ。</li>
+    <li>riko を開くと「はじめの設定」が出るので、接続先は「OpenRouter」のまま、キーを貼り付けて「保存して確かめる」を押す。</li>
+    <li>「キーが通った。保存しました」と出たら完了。右上にモデルの名前が出ます。</li>
+  </ol>
+  <div class="card">
+    <strong>「保存して確かめる」で何をしているか</strong><br>
+    OpenRouter のキー確認用の窓口に 1 回だけ問い合わせて、キーが使えるかを確かめます。LLM は呼ばないので、料金はかかりません。通らなかったキーは保存しません。
+  </div>
+  <h3>あとから変える・消す</h3>
+  <p>画面の右上（モデルの名前）を押すと「はじめの設定」が開きます。新しいキーを入れれば置き換わり、「保存したキーを消す」で消せます。</p>
+  <h3>ほかの渡し方（慣れている人向け）</h3>
+  <p>環境変数 <code>OPENROUTER_API_KEY</code> にキーを入れて起動すると、そちらが優先されます。</p>
+<pre>$env:OPENROUTER_API_KEY = "sk-or-..."
+.venv\Scripts\python -m riko</pre>
+</section>
+
+<section id="cost">
+  <h2>4. 料金の目安と、使いすぎを防ぐ方法</h2>
+  <table>
+    <tr><th>チャット</th><td>1 回話しかけるごとに、LLM を 1 回呼びます。</td></tr>
+    <tr><th>TRPG</th><td>準備（筋書きと事件の組み立て）で 5〜10 回、1 手ごとに 2〜5 回（語り・仲間の返事など）。1 回の冒険でおよそ 30〜70 回です。</td></tr>
+  </table>
+  <p>金額は、使うモデルの料金で決まります。実際にいくら使ったかは、OpenRouter の <a href="https://openrouter.ai/activity" target="_blank" rel="noopener">Activity</a> のページで、呼び出しごとに確かめられます。</p>
+  <div class="note">
+    <strong>使いすぎを防ぐには</strong>: OpenRouter のキーに上限（Credit limit）を付けておくと、その金額を超えたら止まります。チャージする額を小さくしておくのも確実な方法です。
+  </div>
+</section>
+
+<section id="safety">
+  <h2>5. キーの安全</h2>
+  <ul>
+    <li>キーは、この PC のホームフォルダの <code>.riko/api_key</code> に保存します。riko のフォルダの外なので、riko を GitHub に上げてもキーは入りません。</li>
+    <li>画面にはキーを出しません（末尾 4 文字だけ）。設定ファイル（<code>riko-data/config.json</code>）にも書きません。</li>
+    <li>riko のサーバーは、この PC の中（<code>127.0.0.1</code>）でだけ待ち受けます。ほかの PC からは開けません。</li>
+    <li>キーを人に見せない・SNS やチャットに貼らないでください。もし漏れたら、OpenRouter の Keys のページでそのキーを消し（Delete）、新しいキーを作ってください。</li>
+  </ul>
+</section>
+
+<section id="tutorial">
+  <h2>6. チュートリアル</h2>
+  <h3>チャット</h3>
+  <ol class="steps">
+    <li>「チャット」のタブで、話す相手（リコ・ミナ・ジン）を選ぶ。</li>
+    <li>下の欄に書いて Enter。返事は読み上げるくらいの速さで流れ、左のキャラの表情が変わります。</li>
+    <li>話の流れを忘れさせたいときは「会話をリセット」。</li>
+  </ol>
+  <h3>キャラの登録</h3>
+  <ol class="steps">
+    <li>「キャラ」のタブの下にある欄に、ID（半角の英小文字）・名前・一言の紹介・人物像を書いて「保存」。</li>
+    <li>人物像には、性格・話し方・口ぐせ・守ること（話さない話題など）を書きます。リコたちの「直す」を押すと、書き方の見本が見られます。</li>
+    <li>「VRM を登録」で、そのキャラの 3D モデル（<code>.vrm</code>）を付けられます。</li>
+  </ol>
+  <h3>TRPG（謎解きの遊び方）</h3>
+  <ol class="steps">
+    <li>「TRPG」のタブで仲間を 1〜2 人選び、テーマを書く（「例: プリン事件」で見本が入ります）。</li>
+    <li>「始める」を押すと、準備に 20〜60 秒かかります（真実と人物の行動を決めて、つじつまを確かめています）。</li>
+    <li>GM（はねでび）が、時刻・場所・顔ぶれを最初に全部説明します。</li>
+    <li><strong>聞き込み</strong>: 名前を出して話を聞く（例「サチに、さっき台所でだれかを見たか聞く」）。証言と、その人が見たことが出ます。</li>
+    <li><strong>調べる</strong>: 物や場所を調べる（例「ゴミ箱の中を調べる」「ケンタの手を見せてもらう」）。跡があれば出て、上の欄の「見つけた跡」に残ります。</li>
+    <li><strong>推理</strong>: 「見つけた跡」と「聞いた証言」を見比べて、食い違いを探します。目撃だけで犯人が決まることはありません。</li>
+    <li><strong>名指し</strong>: 「〇〇が犯人だ」と言う。当たりなら決着、外れなら相手が反論して続きます。手数が尽きると真相が明かされます。</li>
+  </ol>
+  <p class="note">「どうやって調べる？」「これってどういう意味？」のような確認・相談は、手数に数えません（続けて 3 つまで）。</p>
+</section>
+
+<section id="trouble">
+  <h2>7. うまくいかないとき</h2>
+  <table>
+    <tr><th>「キーが通らない」</th><td>キーのコピーが途中で切れていないか、OpenRouter でキーを消していないかを確かめて、もう一度貼り付けてください。</td></tr>
+    <tr><th>返事が「エラー（402）」</th><td>クレジットが足りません。OpenRouter でチャージしてください。</td></tr>
+    <tr><th>「接続先につながらない」</th><td>インターネットにつながっているか、会社や学校のネットワークで止められていないかを確かめてください。</td></tr>
+    <tr><th>3D が出ない・止まった</th><td>ブラウザが GPU を使えず CPU で描いていると、メモリを食いつぶさないように 3D を止めます。ブラウザを完全に終了して起動し直すと戻ることがあります。チャットと TRPG はそのまま使えます。</td></tr>
+    <tr><th>はじめに 3D のモデルが出ない</th><td>初めて起動したとき、リコたちの 3D モデル（約 75 MB）を取ってきています。少し待つと出ます。</td></tr>
+  </table>
+</section>
+
+</div>
+</body>
+</html>
