@@ -1,0 +1,20 @@
+riko — AI キャラの登録とチャット
+Copyright (C) 2026 Nihon-Gorilla
+
+このプログラムはフリーソフトウェアです。GNU Affero General Public License v3.0（またはそれ以降の版）
+の条件で、再配布・改変できます。全文は LICENSE を見てください。
+
+同梱のキャラ（riko/characters/ のリコ・ミナ・ジン）は、このプロジェクトのオリジナルです。
+
+使っているライブラリ（FastAPI・uvicorn・httpx）は、それぞれのライセンスに従います。
+
+声: 利用者が自分の PC で起動した VOICEVOX（https://voicevox.hiroshiba.jp/）に読み上げを頼みます。
+riko は VOICEVOX も音声ライブラリも同梱しません。声を使うときは、画面に「VOICEVOX:（声の名前）」のクレジットを出します。
+同梱のキャラに既定で付けてある声: リコ = 春日部つむぎ、ミナ = 四国めたん、ジン = 青山龍星（各音声ライブラリの規約に従います）。
+
+3D 表示:
+- three.js（MIT）と @pixiv/three-vrm・@pixiv/three-vrm-animation（MIT）を、ブラウザが CDN（jsDelivr）から読み込みます。
+- 同梱のモーション（riko/web/static/motions/*.vrma）は tk256ailab/vrm-viewer（MIT, Copyright (c) 2025 TK256）のものです。
+  ライセンスの全文は riko/web/static/motions/LICENSE.txt にあります。
+- リコ・ミナ・ジンの 3D モデルは、VRoid Project のサンプルモデル（AvatarSample_B・A・C）です。
+  モデルに付いている利用条件（VRoid Hub のライセンス: 再配布可・改変可・商用可）に従って使っています。

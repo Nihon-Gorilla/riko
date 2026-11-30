@@ -1,0 +1,13 @@
+# 自分のデータ（キャラ・設定・差し替えたプロンプト）
+riko-data/
+config.json
+*.key
+.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+build/
+dist/
