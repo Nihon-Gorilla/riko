@@ -8,20 +8,27 @@
      "rpg": "遊びでの得意・役割（任意。いまの画面では使わない）", "boundaries": ["本人が決めていること", ...]（任意）,
      "vrm": "VRM のファイル名（任意。RIKO_HOME/vrm/ か、同梱の riko/assets/vrm/ から探す）",
      "voicevox_speaker": VOICEVOX の話者・スタイルの ID（任意。VOICEVOX を起動しているときだけ読み上げる）}
+
+ここに無い欄も消さずに残す（ほかのアプリが自分の欄を足して使えるように。開発版の origin・cast など）。
+vrm と voicevox_speaker は、上の段に無ければ "cast" の中も見る（開発版の形）。読むときは vrm_name() / speaker() を使う。
+ファイル 1 つの読み書き（read_file / write_file）は、置き場所を渡して使える（開発版の personas/ など）。
 """
 from __future__ import annotations
 
 import json
+import os
 import pathlib
 import re
+import tempfile
 
 from . import config
 
 BUILTIN = pathlib.Path(__file__).resolve().parent.parent / "characters"
-ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
+ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")      # 新しく作るキャラの id
+READ_ID_RE = re.compile(r"^[a-z0-9_-]{1,32}$")        # 読むときはこちら（前からあるファイルも読めるように）
 VRM_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\.vrm$")
 BUILTIN_VRM = pathlib.Path(__file__).resolve().parent.parent / "assets" / "vrm"
-FIELDS = ("id", "name", "tagline", "system_prompt", "rpg", "boundaries", "vrm", "voicevox_speaker")
+FIELDS = ("id", "name", "tagline", "system_prompt", "rpg", "boundaries", "vrm", "voicevox_speaker")   # 共通の欄
 
 
 def user_dir() -> pathlib.Path:
@@ -30,16 +37,58 @@ def user_dir() -> pathlib.Path:
     return d
 
 
-def _read(f: pathlib.Path) -> dict | None:
+def read_file(f: pathlib.Path) -> dict | None:
+    """キャラのファイルを 1 つ読む（欄は全部残す）。id が無ければファイル名、name が無ければ id。読めなければ None。"""
     try:
         d = json.loads(f.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
     except (OSError, ValueError) as e:
         print(f"[riko] ⚠ キャラを読めない: {f.name}: {e}", flush=True)
         return None
-    if not isinstance(d, dict) or not ID_RE.match(str(d.get("id") or "")) or not d.get("name"):
-        print(f"[riko] ⚠ キャラの形が違う（id・name が要る）: {f.name}", flush=True)
+    if not isinstance(d, dict):
+        print(f"[riko] ⚠ キャラの形が違う: {f.name}", flush=True)
         return None
-    return {k: d[k] for k in FIELDS if k in d}
+    d.setdefault("id", f.stem)
+    d.setdefault("name", d["id"])
+    if not READ_ID_RE.match(str(d["id"])) or not str(d["name"]).strip():
+        print(f"[riko] ⚠ キャラの形が違う（id・name）: {f.name}", flush=True)
+        return None
+    return d
+
+
+def write_file(f: pathlib.Path, d: dict) -> None:
+    """キャラのファイルを書く（途中で落ちても壊れないように、別名に書いてから置き換える）。"""
+    f.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=f.parent, prefix=f".{f.stem}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fp:
+            fp.write(json.dumps(d, ensure_ascii=False, indent=2))
+        os.replace(tmp, f)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def vrm_name(c: dict) -> str:
+    """キャラの VRM のファイル名（上の段か、cast の中）。"""
+    v = (c or {}).get("vrm") or ((c or {}).get("cast") or {}).get("vrm") or ""
+    return str(v).strip()
+
+
+def speaker(c: dict) -> int | None:
+    """キャラの VOICEVOX の声（上の段か、cast の中）。決めていなければ None。"""
+    for src in ((c or {}), ((c or {}).get("cast") or {})):
+        sp = src.get("voicevox_speaker")
+        if isinstance(sp, int) and not isinstance(sp, bool):
+            return sp
+    return None
+
+
+_read = read_file
 
 
 def all_chars() -> dict[str, dict]:
@@ -68,7 +117,7 @@ def save(d: dict) -> dict:
            "system_prompt": str(d.get("system_prompt") or "")[:6000]}
     if d.get("rpg"):
         out["rpg"] = str(d["rpg"])[:200]
-    vrm = str(d.get("vrm") or "").strip()
+    vrm = vrm_name(d)
     if vrm and VRM_RE.match(vrm):
         out["vrm"] = vrm
     sp = d.get("voicevox_speaker")
@@ -77,7 +126,11 @@ def save(d: dict) -> dict:
     b = [str(x).strip()[:100] for x in (d.get("boundaries") or []) if str(x).strip()]
     if b:
         out["boundaries"] = b[:10]
-    (user_dir() / f"{cid}.json").write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
+    f = user_dir() / f"{cid}.json"
+    old = read_file(f) or {}
+    keep = {k: v for k, v in old.items() if k not in FIELDS and k != "builtin"}   # 知らない欄は残す
+    out = {**keep, **out}
+    write_file(f, out)
     return {**out, "builtin": False}
 
 
@@ -101,7 +154,7 @@ def vrm_dir() -> pathlib.Path:
 def vrm_path(cid: str) -> pathlib.Path | None:
     """キャラの VRM のファイル。自分の置き場所（RIKO_HOME/vrm）が先、無ければ同梱。どちらにも無ければ None。"""
     c = get(cid) or {}
-    name = c.get("vrm") or ""
+    name = vrm_name(c)
     if not VRM_RE.match(name):
         return None
     for d in (vrm_dir(), BUILTIN_VRM):

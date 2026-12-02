@@ -75,5 +75,32 @@ class VoiceTest(unittest.TestCase):
             self.assertEqual(self.c.post("/api/tts", json={"cid": "riko", "text": "  "}).status_code, 400)
 
 
+class QuerySynthTest(unittest.TestCase):
+    """読み方の共通部分（開発版も使う）: 調整の欄・書き換えの口・接続が切れたら 1 回だけやり直す。"""
+    def test_params_tweak_and_retry_once(self):
+        import asyncio
+        n, seen = [], []
+
+        def flaky(req):
+            n.append(req.url.path)
+            if len(n) == 1:
+                raise httpx.ReadError("切れた")
+            if req.url.path == "/synthesis":
+                import json as _j
+                seen.append(_j.loads(req.content))
+            return fake_vv(req)
+        reconnect = []
+        c = httpx.AsyncClient(transport=httpx.MockTransport(flaky))
+        with mock.patch.object(voice.httpx, "AsyncClient", _Client):
+            q, wav = asyncio.run(voice.query_synth("http://vv", "やあ", 8, {"speedScale": 1.2, "pauseLengthScale": 0.5},
+                                                   client=c, tweak=lambda q: q.update(volumeScale=0.7),
+                                                   extra={"outputStereo": False}, on_reconnect=lambda: reconnect.append(1),
+                                                   log=None))
+        self.assertEqual(wav, b"RIFF....WAVE")
+        self.assertEqual(reconnect, [1])
+        self.assertEqual((q["speedScale"], q["volumeScale"], q["outputStereo"]), (1.2, 0.7, False))
+        self.assertNotIn("pauseLengthScale", q)              # 既定では 4 つの欄だけ当てる
+
+
 if __name__ == "__main__":
     unittest.main()

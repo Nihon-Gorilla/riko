@@ -53,6 +53,22 @@ class CoreTest(unittest.TestCase):
         prompts.override("test/x", None)
         self.assertEqual(prompts.get("test/x"), "元")
 
+    def test_unknown_fields_kept_and_cast_shape(self):
+        """知らない欄は消さない。vrm と声は cast の中にあっても読める（開発版の形）。"""
+        f = characters.user_dir() / "dev1.json"
+        characters.write_file(f, {"id": "dev1", "name": "デブ", "system_prompt": "x", "origin": "original",
+                                   "cast": {"vrm": "dev1.vrm", "voicevox_speaker": 8, "color": "#fff"}})
+        c = characters.get("dev1")
+        self.assertEqual((characters.vrm_name(c), characters.speaker(c)), ("dev1.vrm", 8))
+        characters.save({**c, "tagline": "直した"})
+        raw = characters.read_file(f)
+        self.assertEqual(raw["tagline"], "直した")
+        self.assertEqual(raw["origin"], "original")
+        self.assertEqual(raw["cast"]["color"], "#fff")
+        self.assertNotIn("builtin", raw)
+        self.assertEqual(characters.read_file(characters.user_dir() / "nothing.json"), None)
+        characters.delete("dev1")
+
     def test_chat_history(self):
         s = ChatSession("riko", llm_factory=FakeLLM)
 

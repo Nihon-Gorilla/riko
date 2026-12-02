@@ -59,3 +59,20 @@ class SetupTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PageTest(unittest.TestCase):
+    """画面: 舞台の土台（stage.css・shell.js）を配り、古い画面が残らないように毎回確かめ直させる。"""
+    def test_stage_files_and_no_cache(self):
+        c = TestClient(webapp.app)
+        r = c.get("/")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.headers.get("cache-control"), "no-cache")
+        self.assertIn("/static/shell.js?v=", r.text)
+        self.assertIn("/static/stage.css?v=", r.text)
+        self.assertIn("/static/base.css?v=", r.text)          # 開発版と共通の基本の見た目
+        for f in ("/static/shell.js", "/static/stage.css", "/static/base.css", "/static/avatar.js"):
+            r = c.get(f)
+            self.assertEqual(r.status_code, 200, f)
+            self.assertEqual(r.headers.get("cache-control"), "no-cache", f)
+        self.assertNotIn("cache-control", {k.lower() for k in c.get("/api/status").headers})

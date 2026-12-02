@@ -58,18 +58,47 @@ def speaker_name(inf: dict, sid: int | None) -> str:
     return ""
 
 
+PARAM_KEYS = ("speedScale", "pitchScale", "intonationScale", "volumeScale")
+
+
+async def query_synth(base: str, text: str, speaker: int, params: dict | None = None, *,
+                      client: httpx.AsyncClient | None = None, tweak=None, extra: dict | None = None,
+                      on_reconnect=None, timeout: float = 30.0, log=print,
+                      keys: tuple[str, ...] = PARAM_KEYS) -> tuple[dict, bytes]:
+    """VOICEVOX で 1 文を読む（audio_query → 調整 → synthesis）→ (読み方の情報, WAV)。公開版・開発版で共通。
+    params: 速さ・高さ・抑揚・音量など（keys に挙げた欄だけ当てる。既定は PARAM_KEYS）。tweak(q): 読み方の情報を最後に書き換える口。extra: 足す欄（出力の形など）。
+    client を渡すと使い回す。接続が途中で切れたら（たまに起きる）、新しい接続で 1 回だけやり直す（on_reconnect を呼ぶ）。"""
+    async def once(c: httpx.AsyncClient):
+        r = await c.post(f"{base}/audio_query", params={"text": text, "speaker": speaker})
+        r.raise_for_status()
+        q = r.json()
+        for k in keys:
+            v = (params or {}).get(k)
+            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                q[k] = v
+        if tweak:
+            tweak(q)
+        q.update(extra or {})
+        r = await c.post(f"{base}/synthesis", params={"speaker": speaker}, json=q)
+        r.raise_for_status()
+        return q, r.content
+
+    async def fresh():
+        async with httpx.AsyncClient(timeout=timeout, trust_env=False) as c:
+            return await once(c)
+    try:
+        return await (once(client) if client is not None else fresh())
+    except (httpx.ReadError, httpx.RemoteProtocolError, httpx.WriteError) as e:
+        if log:
+            log(f"[tts] VOICEVOX の接続が切れた（{type(e).__name__}）→ つなぎ直して 1 回やり直す")
+        if on_reconnect:
+            on_reconnect()
+        return await fresh()
+
+
 async def synth(text: str, speaker: int, params: dict | None = None) -> bytes:
     """text を speaker の声で読んだ WAV を返す。VOICEVOX が動いていなければ httpx.HTTPError。"""
     text = (text or "").strip()[:300]
     if not text:
         raise ValueError("読む文が空")
-    async with httpx.AsyncClient(timeout=30.0) as c:
-        r = await c.post(f"{_url()}/audio_query", params={"text": text, "speaker": speaker})
-        r.raise_for_status()
-        q = r.json()
-        for k, v in (params or {}).items():
-            if k in ("speedScale", "pitchScale", "intonationScale", "volumeScale") and isinstance(v, (int, float)):
-                q[k] = v
-        r = await c.post(f"{_url()}/synthesis", params={"speaker": speaker}, json=q)
-        r.raise_for_status()
-        return r.content
+    return (await query_synth(_url(), text, speaker, params))[1]

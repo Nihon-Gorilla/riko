@@ -19,8 +19,12 @@ DEFAULTS: dict = {
         "timeout_s": 90,
         # 接続先ごとの追加の指定（OpenRouter では考える処理を切って速くする。ほかの接続先では {} にする）
         "extra_body": {"reasoning": {"enabled": False}},
+        "loop_guard": True,     # 同じ話を繰り返していたら、最後の発言の側に注意を付ける
+        # 自分の PC の llama-server につなぐときだけ true: 返事のあとに次のターンの頭を先に計算して、次の返事を速くする
+        "prefix_warm": False,
     },
-    "chat": {"history_turns": 12, "max_tokens": 300},
+    # memory: 相手について覚えていることを、memory_every_turns 往復ごと（とリセットの前）にまとめ直す（LLM を 1 回呼ぶ）
+    "chat": {"history_turns": 12, "max_tokens": 300, "memory": True, "memory_every_turns": 6},
     "voice": {"voicevox_url": "http://127.0.0.1:50021", "enabled": True},   # 声（VOICEVOX を起動しているときだけ）
 }
 
